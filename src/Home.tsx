@@ -1,3 +1,4 @@
+import { ListBusinessForm } from "./ListBusiness";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from './supabaseClient';
 import { KekeCallRouter } from "./components/KekeCallRouter";
@@ -1175,35 +1176,127 @@ function BroadcastSubscribeCard({ onViewUpdates }: { onViewUpdates: () => void }
     </section>
   );
 }
-// ── List Your Business CTA (ghost button, full width) ─────────────────────────
-function ListYourBusinessCTA() {
-  const href = `https://wa.me/2349027014135?text=${encodeURIComponent("Hi EMBIEM! I'd like to list my business on FUD Hub.")}`;
+// ── List Your Business: button + full page ────────────────────────────────
+function ListYourBusinessCTA({ onOpen }: { onOpen: () => void }) {
   return (
     <section className="mx-auto max-w-7xl px-6" style={{ marginTop: "20px", marginBottom: "30px" }}>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="reveal group"
-        style={{
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
-          width: "100%", padding: "1.15rem", borderRadius: 18,
-          border: "1.5px solid color-mix(in oklab, var(--emerald-glow) 55%, transparent)",
-          background: "transparent", color: "var(--emerald-bright)",
-          fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.95rem",
-          letterSpacing: "0.01em", textDecoration: "none", cursor: "pointer",
-          transition: "background 0.25s ease, box-shadow 0.25s ease",
-        }}
-        onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.background = "color-mix(in oklab, var(--emerald-glow) 8%, transparent)"; (e.currentTarget as HTMLAnchorElement).style.boxShadow = "0 0 40px -12px var(--emerald-glow)"; }}
-        onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.background = "transparent"; (e.currentTarget as HTMLAnchorElement).style.boxShadow = "none"; }}
+      <button
+        onClick={onOpen}
+        className="reveal"
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", padding: "1.15rem", borderRadius: 18, border: "1.5px solid color-mix(in oklab, var(--emerald-glow) 55%, transparent)", background: "transparent", color: "var(--emerald-bright)", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "0.95rem", cursor: "pointer" }}
       >
-        List Your Business on FUD Hub
-        <span className="transition-transform group-hover:translate-x-0.5">→</span>
-      </a>
+        List Your Business on FUD Hub →
+      </button>
     </section>
   );
 }
 
+function ListBusinessPage({ onBack }: { onBack: () => void }) {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [regNumber, setRegNumber] = useState("");
+  const [phone, setPhone] = useState("");
+  const [description, setDescription] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [productFile, setProductFile] = useState<File | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+
+  const uploadImage = async (file: File, prefix: string) => {
+    const path = `${prefix}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+    const { error } = await supabase.storage.from("vendor-images").upload(path, file);
+    if (error) throw new Error(`Photo upload failed: ${error.message}`);
+    return supabase.storage.from("vendor-images").getPublicUrl(path).data.publicUrl;
+  };
+
+  const submit = async () => {
+    if (!name.trim() || !category || !regNumber.trim() || !phone.trim()) {
+      setMessage({ tone: "err", text: "Fill in business name, category, registration number and phone number." });
+      return;
+    }
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const logo_url = logoFile ? await uploadImage(logoFile, "logo") : null;
+      const image_url = productFile ? await uploadImage(productFile, "product") : null;
+      const { error } = await supabase.from("vendor_submissions").insert({
+        name: name.trim(),
+        category,
+        reg_number: regNumber.trim(),
+        phone: phone.trim(),
+        description: description.trim() || null,
+        logo_url,
+        image_url,
+      });
+      if (error) throw new Error(error.message);
+      setMessage({ tone: "ok", text: "Submitted! EMBIEM will review it, and your business will appear once approved." });
+      setName(""); setCategory(""); setRegNumber(""); setPhone(""); setDescription("");
+      setLogoFile(null); setProductFile(null); setFormKey((k) => k + 1);
+    } catch (e: any) {
+      setMessage({ tone: "err", text: e.message || "Could not submit. Try again." });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="relative min-h-screen overflow-x-hidden" style={{ background: "oklch(0.18 0.02 250)" }}>
+      <header style={{ position: "sticky", top: 0, zIndex: 40, background: "oklch(0.18 0.02 250 / 0.9)", backdropFilter: "blur(10px)", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <div className="mx-auto max-w-2xl px-6 py-4 flex items-center gap-3">
+          <button onClick={onBack} style={{ padding: "8px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.04)", color: "oklch(0.9 0.01 180)", fontSize: "0.85rem", fontWeight: 600, cursor: "pointer" }}>← Back</button>
+          <img src="/embiem-logo.png" alt="EMBIEM" style={{ width: 36, height: 36, borderRadius: 10, objectFit: "cover" }} />
+          <span className="font-display font-semibold tracking-tight">FUD Hub</span>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-2xl px-6" style={{ paddingTop: "2.5rem", paddingBottom: "4rem" }}>
+        <h1 className="text-3xl font-display font-bold tracking-tight">List your business</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Submit your details. EMBIEM reviews every listing before it goes live.</p>
+
+        <div key={formKey} className="glass-card rounded-2xl p-6 sm:p-8" style={{ marginTop: "2rem", display: "flex", flexDirection: "column", gap: 14 }}>
+          <div>
+            <label style={labelStyle}>Business name</label>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sweet Corner" style={inputStyle} />
+          </div>
+          <div>
+            <label style={labelStyle}>Category</label>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} style={inputStyle}>
+              <option value="">Choose a category</option>
+              {CATEGORIES.filter((c) => c !== "All").map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={labelStyle}>Business registration number</label>
+            <input value={regNumber} onChange={(e) => setRegNumber(e.target.value)} placeholder="e.g. RC1234567 or BN1234567" style={inputStyle} />
+          </div>
+          <div>
+            <label style={labelStyle}>WhatsApp number</label>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="e.g. 08012345678" style={inputStyle} />
+          </div>
+          <div>
+            <label style={labelStyle}>Product or service description</label>
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="What you sell, prices, delivery" style={{ ...inputStyle, resize: "vertical" }} />
+          </div>
+          <div>
+            <label style={labelStyle}>Business logo (optional)</label>
+            <input type="file" accept="image/*" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} style={{ marginTop: 6, color: "oklch(0.75 0.02 250)", fontSize: "0.8rem" }} />
+          </div>
+          <div>
+            <label style={labelStyle}>Product photo (optional)</label>
+            <input type="file" accept="image/*" onChange={(e) => setProductFile(e.target.files?.[0] ?? null)} style={{ marginTop: 6, color: "oklch(0.75 0.02 250)", fontSize: "0.8rem" }} />
+          </div>
+
+          {message && <p style={{ color: message.tone === "ok" ? "var(--emerald-bright)" : "#f87171", fontSize: "0.85rem" }}>{message.text}</p>}
+
+          <button onClick={submit} disabled={submitting} style={{ marginTop: 6, width: "100%", padding: "0.95rem", borderRadius: 14, border: "none", background: "oklch(0.78 0.19 155)", color: "oklch(0.15 0.02 250)", fontWeight: 700, fontSize: "0.95rem", cursor: "pointer", opacity: submitting ? 0.6 : 1 }}>
+            {submitting ? "Submitting..." : "Submit for approval"}
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+}
 // ── Controls ──────────────────────────────────────────────────────────────────
 function Controls({ active, onActive, query, onQuery }: {
   active: (typeof CATEGORIES)[number];
@@ -1945,6 +2038,59 @@ console.error('Upload error:', error);
   );
 }
 
+type Submission = { id: string; name: string; category: string; phone: string; description: string | null; image_url: string | null; logo_url: string | null; reg_number: string | null };
+function VendorApprovals({ onApproved }: { onApproved: () => void }) {
+  const [items, setItems] = useState<Submission[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = async () => {
+    const { data, error } = await supabase.from("vendor_submissions").select("*").eq("status", "pending").order("created_at", { ascending: false });
+    if (error) { console.error(error); return; }
+    setItems((data || []) as Submission[]);
+  };
+  useEffect(() => { load(); }, []);
+
+  const approve = async (s: Submission) => {
+    setBusy(s.id);
+    const { error } = await supabase.from("vendors").insert({ name: s.name, category: s.category, phone: s.phone, description: s.description, image_url: s.image_url, logo_url: s.logo_url, reg_number: s.reg_number, verified: true });    if (error) { setBusy(null); alert("Approve failed: " + error.message); return; }
+    await supabase.from("vendor_submissions").update({ status: "approved" }).eq("id", s.id);
+    setBusy(null);
+    setItems((prev) => prev.filter((x) => x.id !== s.id));
+    onApproved();
+  };
+
+  const reject = async (s: Submission) => {
+    setBusy(s.id);
+    await supabase.from("vendor_submissions").update({ status: "rejected" }).eq("id", s.id);
+    setBusy(null);
+    setItems((prev) => prev.filter((x) => x.id !== s.id));
+  };
+
+  return (
+    <div className="reveal glass-card rounded-2xl p-6 sm:p-8" style={{ marginBottom: "2.5rem" }}>
+      <h3 className="text-lg font-display font-semibold mb-1">🧾 Pending Vendor Submissions</h3>
+      <p className="text-sm text-muted-foreground mb-6">Approve to publish on the site instantly.</p>
+      {items.length === 0 && <p className="text-sm text-muted-foreground">No pending submissions.</p>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {items.map((s) => (
+          <div key={s.id} style={{ display: "flex", gap: 12, padding: 12, borderRadius: 14, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}>
+            {s.image_url && <img src={s.image_url} alt={s.name} style={{ width: 64, height: 64, borderRadius: 10, objectFit: "cover", flexShrink: 0 }} />}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, color: "oklch(0.97 0.01 180)" }}>{s.name}</div>
+              <div style={{ fontSize: "0.75rem", color: "oklch(0.62 0.02 250)" }}>{s.category} · {s.phone}</div>
+              {s.description && <div style={{ fontSize: "0.8rem", color: "oklch(0.75 0.02 250)", marginTop: 4 }}>{s.description}</div>}
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <button disabled={busy === s.id} onClick={() => approve(s)} style={{ padding: "0.5rem 0.9rem", borderRadius: 10, border: "none", background: "oklch(0.72 0.21 152)", color: "oklch(0.12 0.02 160)", fontWeight: 700, fontSize: "0.8rem", cursor: "pointer" }}>✅ Approve</button>
+                <button disabled={busy === s.id} onClick={() => reject(s)} style={{ padding: "0.5rem 0.9rem", borderRadius: 10, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "oklch(0.8 0.02 250)", fontWeight: 600, fontSize: "0.8rem", cursor: "pointer" }}>Reject</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function FarmManagerPortal({ setAgriProducts, addToast, onLock, onSendBroadcast }: {
   setAgriProducts: React.Dispatch<React.SetStateAction<AgriProduct[]>>;
   addToast: (message: string, tone?: ToastTone) => void;
@@ -2154,6 +2300,27 @@ function Footer() {
     </footer>
   );
 }
+function toWaNumber(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("0") ? "234" + digits.slice(1) : digits;
+}
+
+function toBusiness(v: any): Business {
+  return {
+    id: `db-${v.id}`,
+    name: v.name,
+    category: v.category,
+    initials: v.name.split(" ").map((w: string) => w[0]).join("").slice(0, 3).toUpperCase(),
+    description: v.description || "",
+    tags: [],
+    whatsapp: toWaNumber(v.phone),
+    accent: "from-emerald-400/20 to-cyan-400/15",
+    image: v.image_url || undefined,
+    images: v.image_url ? [v.image_url] : undefined,
+    verified: !!v.verified,
+    logo: v.logo_url || undefined,
+  };
+}
 
 // ── Home ──────────────────────────────────────────────────────────────────────
 export default function Home() {
@@ -2169,8 +2336,17 @@ export default function Home() {
   const [agriFilter, setAgriFilter] = useState<"All" | Department>("All");
   const [showAdminPin, setShowAdminPin] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(false);
-  
+const [showListPage, setShowListPage] = useState(
+  () => new URLSearchParams(window.location.search).get("list") === "1"
+);
 
+const [dbVendors, setDbVendors] = useState<Business[]>([]);
+const loadDbVendors = async () => {
+  const { data, error } = await supabase.from("vendors").select("*").order("created_at", { ascending: false });
+  if (error) { console.error("Error fetching vendors:", error); return; }
+  setDbVendors((data || []).map(toBusiness));
+};
+useEffect(() => { loadDbVendors(); }, []);
   useEffect(() => {
     const fetchProducts = async () => {
       const { data, error } = await supabase.from('agri_products').select('*').order('created_at', { ascending: false });
@@ -2244,7 +2420,6 @@ export default function Home() {
     }
     setTestimonialView({ business, index });
   };
-
   const navTestimonial = (dir: 1 | -1) => {
     setTestimonialView((v) => {
       if (!v) return v;
@@ -2254,16 +2429,17 @@ export default function Home() {
     });
   };
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return BUSINESSES.filter((b) => {
-      const matchCat = active === "All" || b.category === active;
-      const matchQ = !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q) || b.tags.some((t) => t.toLowerCase().includes(q));
-      return matchCat && matchQ;
-    });
-  }, [active, query]);
-
+const filtered = useMemo(() => {
+  const q = query.trim().toLowerCase();
+  return [...dbVendors, ...BUSINESSES].filter((b) => {
+    const matchCat = active === "All" || b.category === active;
+    const matchQ = !q || b.name.toLowerCase().includes(q) || b.description.toLowerCase().includes(q) || b.tags.some((t) => t.toLowerCase().includes(q));
+    return matchCat && matchQ;
+  });
+}, [active, query, dbVendors]);
   const filteredAgri = useMemo(() => agriProducts.filter((p) => agriFilter === "All" || p.department === agriFilter), [agriProducts, agriFilter]);
+
+  if (showListPage) return <ListBusinessForm onBack={() => setShowListPage(false)} />;
 
   return (
     <div className="relative min-h-screen overflow-x-hidden flex flex-col">
@@ -2295,7 +2471,7 @@ export default function Home() {
             <BroadcastSubscribeCard onViewUpdates={() => setShowUpdates(true)} />
             {/* 4. CTA — 20px top / 30px bottom margin */}
             <ReportIssueCTA />
-            <ListYourBusinessCTA />
+            <ListYourBusinessCTA onOpen={() => setShowListPage(true)} />
             {/* 5. Search + vendor grid */}
               <Controls active={active} onActive={setActive} query={query} onQuery={setQuery} />
             {active === "Off-K Lodges"
