@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 // ---- Settings: paste your values here ----
 const SUBMIT_URL = "https://YOUR-PROJECT-REF.supabase.co/functions/v1/submit-vendor";
 const TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY";
+const ADMIN_WHATSAPP = "2348000000000"; // your WhatsApp number, country code first, no +
 const LEVELS = ["100", "200", "300", "400", "500"];
 const SHOW_PARTNER = true; // set to false if you deploy before he confirms in writing
 
@@ -88,6 +89,7 @@ export function ListBusinessForm({ onBack }: { onBack: () => void }) {
   const [formKey, setFormKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [waLink, setWaLink] = useState<string | null>(null);
   const turnstile = useTurnstile(TURNSTILE_SITE_KEY);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setF((prev) => ({ ...prev, [key]: value }));
@@ -116,6 +118,7 @@ export function ListBusinessForm({ onBack }: { onBack: () => void }) {
 
     setSubmitting(true);
     setMessage(null);
+    setWaLink(null);
     const fd = new FormData();
     fd.append("brand_name", f.brand_name.trim());
     fd.append("products", f.products.trim());
@@ -135,6 +138,7 @@ export function ListBusinessForm({ onBack }: { onBack: () => void }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not submit. Try again.");
       setMessage({ tone: "ok", text: "Submitted! FUD Hub will review your listing. It appears once approved." });
+      setWaLink(`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("Hi, I just submitted my listing on FUD Hub: " + f.brand_name.trim())}`);
       setF(EMPTY);
       setLogo(null);
       setProductPhotos([]);
@@ -219,6 +223,12 @@ export function ListBusinessForm({ onBack }: { onBack: () => void }) {
 
         {message && (
           <p style={{ color: message.tone === "ok" ? "oklch(0.78 0.19 155)" : "#f87171", fontSize: "0.85rem", marginTop: 14 }}>{message.text}</p>
+        )}
+
+        {waLink && (
+          <a href={waLink} target="_blank" rel="noopener noreferrer" style={{ display: "block", textAlign: "center", marginTop: 14, padding: "0.9rem", borderRadius: 14, border: "1px solid rgba(0,171,87,0.5)", color: "oklch(0.78 0.19 155)", fontWeight: 700, textDecoration: "none" }}>
+            💬 Text us on WhatsApp
+          </a>
         )}
 
         <button onClick={submit} disabled={submitting} style={{ marginTop: 20, width: "100%", padding: "0.95rem", borderRadius: 14, border: "none", background: "oklch(0.78 0.19 155)", color: "oklch(0.15 0.02 250)", fontWeight: 700, fontSize: "0.95rem", cursor: "pointer", opacity: submitting ? 0.6 : 1 }}>
