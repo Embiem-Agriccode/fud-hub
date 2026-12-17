@@ -3,7 +3,7 @@ import { supabase } from "./supabaseClient";
 
 // ---- Settings: paste your values here ----
 const SUBMIT_URL = "https://YOUR-PROJECT-REF.supabase.co/functions/v1/submit-vendor";
-const TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY";
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGydqrv3eA4aMsWT";
 const LEVELS = ["100", "200", "300", "400", "500"];
 const SHOW_PARTNER = true; // set to false if you deploy before he confirms in writing
 
