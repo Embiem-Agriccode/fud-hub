@@ -1,7 +1,7 @@
 // ── ManagementPortal.tsx ──────────────────────────────────────────────
 // Self-contained. Requires one prop: the setter for your Agri-Market
 // products array (the same `setAgriProducts` from useState<FacultyProduct[]>).
-
+import { VendorApprovalsPanel } from "./ListBusiness";
 import { useRef, useState } from "react";
 
 type FacultyProduct = {

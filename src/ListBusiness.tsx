@@ -3,7 +3,7 @@ import { supabase } from "./supabaseClient";
 
 // ---- Settings: paste your values here ----
 const SUBMIT_URL = "https://YOUR-PROJECT-REF.supabase.co/functions/v1/submit-vendor";
-const TURNSTILE_SITE_KEY = "0x4AAAAAAGydqrv3eA4aMsWT";
+const TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY";
 const LEVELS = ["100", "200", "300", "400", "500"];
 const SHOW_PARTNER = true; // set to false if you deploy before he confirms in writing
 
@@ -250,13 +250,18 @@ export function VendorApprovalsPanel() {
   const [items, setItems] = useState<Submission[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   const load = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
-      setError("Sign in as an admin to see submissions.");
+      setNeedsLogin(true);
+      setItems([]);
       return;
     }
+    setNeedsLogin(false);
     const { data, error } = await supabase
       .from("vendor_submissions")
       .select("id, brand_name, products, hashtags, whatsapp, school_reg_no, level, faculty, logo_url, product_photo_urls, id_photo_path, consent_broadcast, created_at")
@@ -267,6 +272,14 @@ export function VendorApprovalsPanel() {
     setItems((data || []) as Submission[]);
   };
   useEffect(() => { load(); }, []);
+
+  const signIn = async () => {
+    setError("");
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) { setError(error.message); return; }
+    setPassword("");
+    load();
+  };
 
   const viewId = async (s: Submission) => {
     const { data, error } = await supabase.storage.from("vendor-private").createSignedUrl(s.id_photo_path, 120);
@@ -304,8 +317,16 @@ export function VendorApprovalsPanel() {
     <div className="reveal glass-card rounded-2xl p-6 sm:p-8" style={{ marginBottom: "2.5rem" }}>
       <h3 className="text-lg font-display font-semibold mb-1">🧾 Pending Vendor Submissions</h3>
       <p className="text-sm text-muted-foreground mb-6">Approve to publish on the site.</p>
+      {needsLogin && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+          <p className="text-sm text-muted-foreground">Sign in with your admin account to see submissions.</p>
+          <input type="email" placeholder="Admin email" value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
+          <button onClick={signIn} style={{ padding: "0.75rem", borderRadius: 12, border: "none", background: "oklch(0.78 0.19 155)", color: "oklch(0.15 0.02 250)", fontWeight: 700, cursor: "pointer" }}>Sign in</button>
+        </div>
+      )}
       {error && <p className="text-sm" style={{ color: "#f87171" }}>{error}</p>}
-      {!error && items.length === 0 && <p className="text-sm text-muted-foreground">No pending submissions.</p>}
+      {!needsLogin && !error && items.length === 0 && <p className="text-sm text-muted-foreground">No pending submissions.</p>}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {items.map((s) => (
           <div key={s.id} style={{ display: "flex", gap: 12, padding: 12, borderRadius: 14, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}>
