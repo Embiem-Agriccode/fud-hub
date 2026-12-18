@@ -1,5 +1,5 @@
 {
-  "rewrites": [
-    { "source": "/list", "destination": "/?list=1" }
+  "redirects": [
+    { "source": "/list", "destination": "/?list=1", "permanent": false }
   ]
 }
